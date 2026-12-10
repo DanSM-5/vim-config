@@ -7,9 +7,10 @@ local method = 'textDocument/prepareCallHierarchy'
 local Hierarchy = {}
 
 Hierarchy.reference_tree = {}
-Hierarchy.pending_items = 0
 Hierarchy.depth = 3
 Hierarchy.current_item = nil
+---@type vim.async.Task?
+Hierarchy.task = nil
 Hierarchy.refs_buf = nil
 Hierarchy.refs_ns = vim.api.nvim_create_namespace('function_references')
 Hierarchy.line_data = {}
@@ -62,127 +63,98 @@ local function create_reference_node(item, parent_node)
   return current_node
 end
 
----@param client_id integer
-local function request_outgoingCalls(item, current_depth, parent_node, client_id)
-  local client = vim.lsp.get_clients({ id = client_id })[1]
-  if not client then
-    vim.notify('Could not get the client from context', vim.log.levels.ERROR)
-    return
+---@class hierarchy.Walk
+---@field client vim.lsp.Client
+---@field bufnr integer
+---@field method vim.lsp.protocol.Method.ClientToServer.Request
+---@field field 'to'|'from' Field of each call result that holds the next item
+---@field depth integer Deepest level added to the tree (root is level 1)
+---@field limit vim.async.Semaphore Caps the LSP requests in flight
+
+---@type table<hierarchy.Direction, { method: string, field: 'to'|'from' }>
+local CALLS = {
+  outcoming = { method = 'callHierarchy/outgoingCalls', field = 'to' },
+  incoming = { method = 'callHierarchy/incomingCalls', field = 'from' },
+}
+
+-- Max concurrent call-hierarchy requests sent to the server.
+local MAX_REQUESTS = 8
+
+---Send an LSP request and suspend the current task until it answers.
+---Closing the task cancels the request.
+---@async
+---@param client vim.lsp.Client
+---@param lsp_method string
+---@param params table
+---@param bufnr integer
+---@return lsp.ResponseError? err
+---@return any result
+local function request(client, lsp_method, params, bufnr)
+  ---@param done fun(err?: lsp.ResponseError, result?: any)
+  ---@return vim.async.Closable?
+  local function send(done)
+    local ok, id = client:request(lsp_method, params, function(err, result)
+      done(err, result)
+    end, bufnr)
+    if not ok or not id then
+      done({ code = vim.lsp.protocol.ErrorCodes.InternalError, message = lsp_method .. ': request not sent' })
+      return nil
+    end
+    return {
+      close = function(_, callback)
+        client:cancel_request(id)
+        if callback then
+          callback()
+        end
+      end,
+    }
   end
 
-  ---@type lsp.Handler
-  local function handler_outgoingCalls(err, result, ctx)
-    ---@cast result lsp.CallHierarchyOutgoingCall[]
-
-    local current_node = nil
-    if current_depth > 1 then
-      current_node = create_reference_node(item, parent_node)
-    end
-
-    if not err and result and not vim.tbl_isempty(result) then
-      for _, call in ipairs(result) do
-        local target = call.to
-        local next_parent = current_node or parent_node
-
-        Hierarchy.pending_items = Hierarchy.pending_items + 1
-        vim.defer_fn(function()
-          Hierarchy.process_outcoming_item_calls(target, current_depth + 1, next_parent, ctx.client_id)
-        end, 0)
-      end
-    end
-
-    Hierarchy.pending_items = Hierarchy.pending_items - 1
-
-    if Hierarchy.pending_items == 0 then
-      Hierarchy.display_custom_ui()
-    end
-  end
-
-  local params = { item = item }
-  client:request('callHierarchy/outgoingCalls', params, handler_outgoingCalls)
+  local err, result = vim.async.await(send)
+  local response_err = err --[[@as lsp.ResponseError?]]
+  return response_err, result
 end
 
+---Add `item` to the tree under `parent` and walk its calls in child tasks.
+---The task finishes once every child task has finished.
+---@async
+---@param walk hierarchy.Walk
 ---@param item lsp.CallHierarchyItem
----@param current_depth integer
----@param parent_node table
----@param client_id integer
-local function request_incomingCalls(item, current_depth, parent_node, client_id)
-  local client = vim.lsp.get_clients({ id = client_id })[1]
-  if not client then
-    vim.notify('Could not get the client from context', vim.log.levels.ERROR)
+---@param level integer
+---@param parent table
+local function walk_calls(walk, item, level, parent)
+  local node = parent
+  if level > 1 then
+    local created = create_reference_node(item, parent)
+    -- Exact self-reference: its calls are already being walked under `parent`
+    if not created then
+      return
+    end
+    node = created
+  end
+
+  if level >= walk.depth then
     return
   end
 
-  ---@type lsp.Handler
-  local handler_incomingCalls = function(err, result, ctx)
-    ---@cast result lsp.CallHierarchyIncomingCall[]
-
-    local current_node = nil
-    if current_depth > 1 then
-      current_node = create_reference_node(item, parent_node)
-    end
-
-    if not err and result and not vim.tbl_isempty(result) then
-      for _, call in ipairs(result) do
-        local target = call.from
-        local next_parent = current_node or parent_node
-
-        Hierarchy.pending_items = Hierarchy.pending_items + 1
-        vim.defer_fn(function()
-          Hierarchy.process_incoming_item_calls(target, current_depth + 1, next_parent, ctx.client_id)
-        end, 0)
-      end
-    end
-
-    Hierarchy.pending_items = Hierarchy.pending_items - 1
-
-    if Hierarchy.pending_items == 0 then
-      Hierarchy.display_custom_ui()
-    end
+  local err, result
+  ---@async
+  local function send_calls()
+    err, result = request(walk.client, walk.method, { item = item }, walk.bufnr)
   end
-
-  local params = { item = item }
-  client:request('callHierarchy/incomingCalls', params, handler_incomingCalls)
-end
-
-function Hierarchy.process_item_calls(item, current_depth, parent_node, client_id)
-  -- Stop if we've exceeded the maximum depth
-  if current_depth > Hierarchy.depth then
-    Hierarchy.pending_items = Hierarchy.pending_items - 1
-    if Hierarchy.pending_items == 0 then
-      Hierarchy.display_custom_ui()
-    end
+  walk.limit:with(send_calls)
+  if err then
+    vim.notify(('[Hierarchy] %s'):format(err.message), vim.log.levels.DEBUG)
     return
   end
 
-  if not parent_node or type(parent_node) ~= 'table' or not parent_node.references then
-    vim.notify('Error: Invalid parent_node in process_item_calls', vim.log.levels.ERROR)
-    Hierarchy.pending_items = Hierarchy.pending_items - 1
-    if Hierarchy.pending_items == 0 then
-      Hierarchy.display_custom_ui()
+  for _, call in ipairs(result or {}) do
+    ---@async
+    local function child()
+      walk_calls(walk, call[walk.field], level + 1, node)
     end
-    return
+    vim.async.run(child)
   end
-end
-
----Process outgoing items
----@param item lsp.CallHierarchyItem
----@param current_depth integer
----@param parent_node table
----@param client_id integer
-function Hierarchy.process_outcoming_item_calls(item, current_depth, parent_node, client_id)
-  Hierarchy.process_item_calls(item, current_depth, parent_node, client_id)
-  request_outgoingCalls(item, current_depth, parent_node, client_id)
-end
-
----Process incoming items
----@param item lsp.CallHierarchyItem
----@param current_depth integer
----@param parent_node table
----@param client_id integer
-function Hierarchy.process_incoming_item_calls(item, current_depth, parent_node, client_id)
-  Hierarchy.process_item_calls(item, current_depth, parent_node, client_id)
-  request_incomingCalls(item, current_depth, parent_node, client_id)
 end
 
 function Hierarchy.build_reference_lines(node, lines, indent, expanded_nodes)
@@ -502,16 +474,16 @@ end
 ---@param depth? integer How deep to search in the calls
 ---@param client_id? integer Optional client instance to use
 function Hierarchy.find_recursive_calls(direction, depth, client_id)
-  Hierarchy.reference_tree = {
-    name = '',
-    uri = '',
-    range = {},
-    selectionRange = {},
-    references = {},
-    display = '',
-  }
-  Hierarchy.pending_items = 0
-  Hierarchy.depth = depth or 3
+  if not vim.async then
+    vim.notify('[Hierarchy] requires Nvim 0.13 (vim.async)', vim.log.levels.WARN)
+    return
+  end
+
+  local calls = CALLS[direction]
+  if not calls then
+    vim.notify("Invalid direction specified. Use 'incoming' or 'outcoming'.", vim.log.levels.ERROR)
+    return
+  end
 
   local client = (client_id and vim.lsp.get_client_by_id(client_id)) or vim.lsp.get_clients({ method = method })[1]
   if not client then
@@ -519,18 +491,26 @@ function Hierarchy.find_recursive_calls(direction, depth, client_id)
     return
   end
 
-  ---@type lsp.Handler
-  local handler_prepareCallHierarchy = function(err, result, ctx)
-    ---@cast result lsp.CallHierarchyItem[]
+  -- A new search replaces a running one (and cancels its requests)
+  if Hierarchy.task and not Hierarchy.task:completed() then
+    Hierarchy.task:close()
+  end
+
+  Hierarchy.depth = depth or 3
+  local bufnr = vim.api.nvim_get_current_buf()
+  local params = vim.lsp.util.make_position_params(0, client.offset_encoding)
+
+  ---@async
+  local function search()
+    local err, result = request(client, method, params, bufnr)
     if err or not result or vim.tbl_isempty(result) then
       vim.notify('Could not prepare call hierarchy', vim.log.levels.ERROR)
       return
     end
 
+    ---@type lsp.CallHierarchyItem
     local item = result[1]
-    Hierarchy.current_item = item
-
-    Hierarchy.reference_tree = {
+    local tree = {
       name = item.name,
       uri = item.uri,
       range = item.range,
@@ -545,20 +525,38 @@ function Hierarchy.find_recursive_calls(direction, depth, client_id)
       expanded = false,
     }
 
-    Hierarchy.pending_items = 1
-    vim.defer_fn(function()
-      if direction == 'outcoming' then
-        Hierarchy.process_outcoming_item_calls(item, 1, Hierarchy.reference_tree, ctx.client_id)
-      elseif direction == 'incoming' then
-        Hierarchy.process_incoming_item_calls(item, 1, Hierarchy.reference_tree, ctx.client_id)
-      else
-        vim.notify("Invalid direction specified. Use 'incoming' or 'outcoming'.", vim.log.levels.ERROR)
-      end
-    end, 0)
+    ---@type hierarchy.Walk
+    local walk = {
+      client = client,
+      bufnr = bufnr,
+      method = calls.method,
+      field = calls.field,
+      depth = Hierarchy.depth,
+      limit = vim.async.semaphore(MAX_REQUESTS),
+    }
+    ---@async
+    local function walk_root()
+      walk_calls(walk, item, 1, tree)
+    end
+    -- Awaiting the walk task waits for all of its child tasks
+    vim.async.await(vim.async.run(walk_root))
+
+    Hierarchy.current_item = item
+    Hierarchy.reference_tree = tree
+    Hierarchy.display_custom_ui()
   end
 
-  local params = vim.lsp.util.make_position_params(0, client.offset_encoding)
-  client:request(method, params, handler_prepareCallHierarchy)
+  local task = vim.async.run(search)
+  Hierarchy.task = task
+
+  task:on_complete(function(err)
+    if Hierarchy.task == task then
+      Hierarchy.task = nil
+    end
+    if err and err ~= 'closed' then
+      vim.notify('[Hierarchy] ' .. tostring(err), vim.log.levels.ERROR)
+    end
+  end)
 end
 
 return Hierarchy
