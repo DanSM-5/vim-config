@@ -80,6 +80,23 @@ local safeKeymapDel = function (mode, lhs, opts)
   pcall(vim.keymap.del, mode, lhs, opts)
 end
 
+--- `]C`/`[C` are shared with the builtin multicursor (`:h ]C`): jump between
+--- cursors while there are any in the buffer, else between comments.
+---@param key string Builtin multicursor key.
+---@param method string `nvim-treesitter-textobjects.move` function.
+---@return fun(): string
+local function comment_or_cursor(key, method)
+  return function()
+    local ns = vim.api.nvim_create_namespace('nvim.multicursor')
+    if #vim.api.nvim_buf_get_extmarks(0, ns, 0, -1, { limit = 1 }) > 0 then
+      return key
+    end
+    return ('<Cmd>lua require("nvim-treesitter-textobjects.move").%s("@comment.outer", "textobjects")<CR>'):format(
+      method
+    )
+  end
+end
+
 ---@param ctx ts.mod.Context
 function Module.attach(ctx)
   -- keymaps "Select"
@@ -118,9 +135,12 @@ function Module.attach(ctx)
   safeKeymapSet(nxo, ']k', function()
     require('nvim-treesitter-textobjects.move').goto_next_start('@block.*', 'textobjects')
   end, { desc = '[TS] Next block start', buffer = ctx.buf, noremap = true })
-  safeKeymapSet(nxo, ']C', function()
-    require('nvim-treesitter-textobjects.move').goto_next_start('@comment.outer', 'textobjects')
-  end, { desc = '[TS] Next comment start', buffer = ctx.buf, noremap = true })
+  safeKeymapSet(nxo, ']C', comment_or_cursor(']C', 'goto_next_start'), {
+    desc = '[TS] Next comment start (or cursor when multicursor is active)',
+    buffer = ctx.buf,
+    expr = true,
+    noremap = true,
+  })
   safeKeymapSet(nxo, ']f', function()
     require('nvim-treesitter-textobjects.move').goto_next_start('@local.scope', 'locals')
   end, { desc = '[TS] Next scope', buffer = ctx.buf, noremap = true })
@@ -146,9 +166,12 @@ function Module.attach(ctx)
   safeKeymapSet(nxo, '[k', function()
     require('nvim-treesitter-textobjects.move').goto_previous_start('@block.*', 'textobjects')
   end, { desc = '[TS] Previous block start', buffer = ctx.buf, noremap = true })
-  safeKeymapSet(nxo, '[C', function()
-    require('nvim-treesitter-textobjects.move').goto_previous_start('@comment.outer', 'textobjects')
-  end, { desc = '[TS] Previous comment start', buffer = ctx.buf, noremap = true })
+  safeKeymapSet(nxo, '[C', comment_or_cursor('[C', 'goto_previous_start'), {
+    desc = '[TS] Previous comment start (or cursor when multicursor is active)',
+    buffer = ctx.buf,
+    expr = true,
+    noremap = true,
+  })
   safeKeymapSet(nxo, '[f', function()
     require('nvim-treesitter-textobjects.move').goto_previous_start('@local.scope', 'locals')
   end, { desc = '[TS] Previous scope', buffer = ctx.buf, noremap = true })
