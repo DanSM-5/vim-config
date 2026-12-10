@@ -1,0 +1,278 @@
+*lib-cursors.txt*  Multicursor keymaps on top of the builtin multicursor
+
+                                                   *lib-cursors* *lib.cursors*
+
+vim-visual-multi style keymaps for the multicursor of Nvim 0.13
+(|multicursor|). The builtin does the hard part (replaying edits at every
+cursor); this module adds quick ways to place cursors on matches of a word
+and on lines above/below, and keeps the cursors visible over search
+highlights.
+
+Code: `lua/lib/cursors/` (|lib-cursors-api|).
+Requires: Nvim 0.13+. Before that, |lib-cursors.setup()| does nothing.
+
+                                      Type |gO| to see the table of contents.
+
+==============================================================================
+CONCEPTS                                                *lib-cursors-concepts*
+
+Primary cursor ~
+	The normal cursor. Extra cursors are placed with the keymaps below or
+	the builtin |Q|. While there are extra cursors, edits made with the
+	primary cursor (insert, `ciw`, `dd`, `.`, macros, ...) are replayed at
+	each of them. See |mcursor| for what is replayed and how.
+
+Matches ~
+	`<C-n>` makes the word under the cursor the last search pattern
+	(|last-pattern|) with the offset `e` (|search-offset|): every match is
+	addressed by its LAST character, which is where cursors are placed.
+	Because it is a regular search, |n| and |N| move between match ends
+	without touching cursors, and 'hlsearch' shows the candidates.
+
+Follow mode ~
+	The keymaps disable 'follow', so moving the primary cursor (|n|, |N|,
+	`j`, ...) never drags the other cursors along.
+
+Session ~
+	A session lasts while the buffer has extra cursors. It ends with
+	<Esc>, |CTRL-L| or when the last cursor is removed. |gQ| restores the
+	cursors of the last session.
+
+==============================================================================
+QUICK START                                           *lib-cursors-quickstart*
+
+Rename a variable in three places: >
+	local count = 0           " cursor on "count"
+	count = count + 1
+<
+	<C-n>		start: "count" is the pattern, cursor at its end
+	<C-n> <C-n>	leave a cursor, jump to the next match (twice)
+	ciwtotal<Esc>	change the word at every cursor
+	<Esc>		clear the cursors
+
+Edit a column of lines: >
+	<C-Down> <C-Down>	cursors on this line and the next one,
+				primary cursor on the third line
+	Iprefix_<Esc>		insert at the start of the three lines
+	<Esc>
+<
+==============================================================================
+KEYMAPS                                                  *lib-cursors-keymaps*
+
+Normal mode ~
+                                                           *lib-cursors-<C-n>*
+<C-n>			Start: search the word under the cursor as a whole
+			word (like |star|) and move to its end. No cursor is
+			placed yet.
+			Again (on a match of that pattern): leave a cursor
+			here and move to the next match that has no cursor,
+			wrapping to the start of the buffer. When every match
+			has a cursor, shows "all N matches have a cursor".
+			Not on a word: shows "no word under the cursor" and
+			does nothing.
+                                                           *lib-cursors-<M-n>*
+<M-n>			Like <C-n>, towards the previous match.
+                                       *lib-cursors-<M-x>* *lib-cursors-<M-X>*
+<M-x>			Skip: remove the cursor here (if any) and move to the
+			next match. Outside a <C-n> flow it removes the cursor
+			and does |n| on the last search pattern ('wrapscan').
+<M-X>			Skip towards the previous match.
+                                   *lib-cursors-<C-Down>* *lib-cursors-<C-Up>*
+[count]<C-Down>		Leave a cursor here and move [count] lines down,
+			keeping the column like |j|. Does nothing on the last
+			line.
+			Moving onto a cursor removes it instead of leaving a
+			new one behind, so <C-Up> after <C-Down> walks back
+			and undoes the placements.
+[count]<C-Up>		Same, moving up.
+                                                             *lib-cursors-\\A*
+\\A			Place a cursor on every match of the word under the
+			cursor. The primary cursor stays on its own match.
+			Shows "N cursors".
+                                                           *lib-cursors-<Esc>*
+<Esc>			Clear the cursors when there are any, else a normal
+			<Esc>.
+
+Visual mode ~
+                                                         *lib-cursors-v_<C-n>*
+{Visual}<C-n>		Start from the selected text instead of the word: it
+			is matched literally (no regex, no word boundaries),
+			e.g. `a.b` or `foo(`. Then continue with <C-n>/<M-n>.
+                                                           *lib-cursors-v_\\A*
+{Visual}\\A		Place a cursor on every match of the selected text.
+
+			Only single-line charwise selections (|v|) are
+			supported.
+
+Builtin keymaps (|mcursor|) ~
+	|Q|		Toggle a cursor here. "1Q" adds, "2Q" removes.
+	|]C| |[C|	Jump to the next/previous cursor (|lib-cursors-]C|).
+	|gQ|		Restore the cursors of the last session.
+	|q=|		Toggle follow mode ('follow').
+	|zq|		Place cursors with a motion: "zqw" every word.
+	|v_Q|		A cursor on each selected line.
+	|g_CTRL-A|	Insert 1, 2, 3, ... at the cursors.
+	|CTRL-L|	Clear the cursors (|mcursor-clear|).
+
+Combining them: |n| / |N| move without adding, |Q| toggles the cursor at
+the current match. So "nQ" adds the next match without leaving a cursor
+at the current one, and "2Qn" is the same as <M-x>.
+
+==============================================================================
+CONFIGURATION                                      *lib-cursors-configuration*
+
+Global variables, read each time they are used (no need to call setup
+again after changing them).
+
+                                                          *g:lib_cursors_case*
+g:lib_cursors_case	How matches treat letter case.
+			  "sensitive"	Always match case (default). `foo`
+					never matches `Foo`.
+			  "ignore"	Never match case.
+			  "option"	Follow 'ignorecase' and 'smartcase'
+					(uppercase in the word makes it
+					case-sensitive).
+>lua
+	vim.g.lib_cursors_case = 'option'
+<
+                                                    *g:lib_cursors_highlights*
+g:lib_cursors_highlights
+			Highlight definitions by group name, as accepted by
+			|nvim_set_hl()|, merged over the defaults
+			(|lib-cursors-highlights|). A group set to `false`
+			keeps the colorscheme's definition. The whole variable
+			set to `false` keeps all of them. Applied on setup
+			and on every |ColorScheme|.
+>lua
+	-- High contrast on a dark colorscheme such as slate:
+	vim.g.lib_cursors_highlights = {
+	  MCursor = {
+	    fg = '#000000', bg = '#87d7ff', ctermfg = 16, ctermbg = 117,
+	  },
+	  MCursorVisual = { link = 'Visual' },
+	}
+	-- Keep the colorscheme's selection color:
+	vim.g.lib_cursors_highlights = { MCursorVisual = false }
+<
+==============================================================================
+HIGHLIGHTS                                            *lib-cursors-highlights*
+
+|hl-MCursor|		A cursor cell.
+			Default: `#dcdfe4` on `#39496e`.
+|hl-MCursorVisual|	The Visual selection at each cursor.
+			Default: `#282c34` on `#61afef`.
+
+The defaults are the vim-visual-multi colors, with a foreground added so
+the text stays readable over search matches. They are designed for
+one-dark, which this config uses, so it sets no override. On slate the
+default cursor background barely differs from the editor background; see
+|g:lib_cursors_highlights| for an example override.
+
+                                                  *lib-cursors-search-overlay*
+The builtin cursor highlight is drawn below the 'hlsearch' highlight, so a
+cursor on a search match would be invisible. Since <C-n> places every
+cursor on a match, lib.cursors draws those cells again on top while
+'hlsearch' is showing (`lua/lib/cursors/render.lua`). After |:nohlsearch|
+the builtin highlight is used as is.
+
+==============================================================================
+EXAMPLES                                                *lib-cursors-examples*
+
+Change some matches, skip others: >
+	<C-n>		start on the word
+	<C-n>		cursor here, go to the 2nd match
+	<M-x>		do not want the 2nd: go to the 3rd
+	<C-n>		cursor at the 3rd, go to the 4th
+	ciwnew<Esc>	1st, 3rd and 4th are changed
+<
+Add a first argument to every call of a function: >
+	vf(		select "call(" in "call(x)"
+	\\A		cursor on every "call(" in the buffer
+	aarg, <Esc>	each becomes "call(arg, x)"
+<
+	Or one by one: "vf(" then <C-n> to start, and <C-n> to add each.
+Number some lines: >
+	<C-Down> <C-Down> <C-Down>	four cursors in a column
+	g<C-A>				insert 1, 2, 3, 4
+<
+Undo placements: >
+	<C-Down> <C-Down> <C-Down>	one line too far
+	<C-Up>				walks back, the last cursor is gone
+<
+Bring the cursors back after clearing them (e.g. an accidental <Esc>): >
+	gQ		restore the cursors of the last session
+<
+Remap a key from Lua (setup defines the defaults first): >lua
+	require('lib.cursors').setup()
+	vim.keymap.set('n', '<C-p>', function()
+	  require('lib.cursors').add_next(false)
+	end, { desc = 'Add cursor and go to previous match' })
+<
+==============================================================================
+COMMENT JUMPS                                                 *lib-cursors-]C*
+
+The builtin |]C| / |[C| jump between cursors, but this config also uses
+them to jump between comments (treesitter textobjects,
+`lua/lib/treesitter/textobjects.lua`). Both work:
+
+- With cursors in the buffer: jump to the next/previous cursor.
+- Without cursors: jump to the next/previous comment.
+
+This works in Normal, Visual and Operator-pending mode ("d]C"). The only
+behavior lost is the builtin jump to the last session's cursors when no
+cursor is active; use |gQ| for that.
+
+==============================================================================
+LUA API                                                      *lib-cursors-api*
+
+local cursors = require('lib.cursors')
+
+cursors.setup()                                          *lib-cursors.setup()*
+	Applies the highlights, enables the search overlay and defines the
+	keymaps. Does nothing before Nvim 0.13. Called from
+	`lua/shared/nvim_load.lua` on startup.
+
+cursors.add_next({forward})                           *lib-cursors.add_next()*
+	<C-n> ({forward} true) and <M-n> ({forward} false).
+
+cursors.skip({forward})                                   *lib-cursors.skip()*
+	<M-x> ({forward} true) and <M-X> ({forward} false).
+
+cursors.add_line({down})                              *lib-cursors.add_line()*
+	<C-Down> ({down} true) and <C-Up> ({down} false). Uses |v:count1|.
+
+cursors.add_all({visual})                              *lib-cursors.add_all()*
+	\\A on the word ({visual} false) or the selection ({visual} true).
+
+cursors.start_visual()                            *lib-cursors.start_visual()*
+	{Visual}<C-n>.
+
+cursors.active()                                        *lib-cursors.active()*
+	Whether the current buffer has cursors.
+
+cursors.clear()                                          *lib-cursors.clear()*
+	Remove the cursors of the current buffer.
+
+cursors.apply_highlights()                    *lib-cursors.apply_highlights()*
+	Apply |g:lib_cursors_highlights| over `cursors.default_highlights`.
+
+Cursors are extmarks in the "nvim.multicursor" namespace (|mcursor-api|).
+For example, a cursor at every TODO in the buffer: >lua
+	local ns = vim.api.nvim_create_namespace('nvim.multicursor')
+	for _, m in ipairs(vim.fn.matchbufline('%', [[\<TODO\>]], 1, '$')) do
+	  vim.api.nvim_buf_set_extmark(0, ns, m.lnum - 1, m.byteidx, {})
+	end
+<
+==============================================================================
+NOTES                                                      *lib-cursors-notes*
+
+- The search runs as a real "/" command (the only way to keep the `e`
+  offset), so the pattern appears in the search history.
+- In tmux, <M-n>/<M-x> need a short 'escape-time' (e.g. `set -s
+  escape-time 10`) to arrive as Alt keys.
+- Multi-line Visual selections are not supported as a pattern. Use |zq|
+  with a search ("zqn") or |v_zq| for those.
+- Messages are prefixed with "[cursors]".
+- See |mcursor-limitations| for what the builtin does not replay.
+
+ vim:tw=78:ts=8:noet:ft=help:norl:
