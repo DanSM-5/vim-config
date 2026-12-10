@@ -15,6 +15,19 @@ function! s:log_complete(tmp, ...) abort
 endfunction
 
 function! snap#snap(...) abort
+  " Neovim 0.13+ uses lua/lib/snap.lua (vim.async, reports failures).
+  " Vim and older Neovim keep the implementation below.
+  if has('nvim-0.13.0')
+    call luaeval("require('lib.snap').snap(_A)", {
+          \ 'line1': get(a:, 1),
+          \ 'line2': get(a:, 2),
+          \ 'full': get(a:, 3, 0) ? v:true : v:false,
+          \ 'file': empty(get(a:, 4, '')) ? '%' : a:4,
+          \ 'output': empty(get(a:, 5, '')) ? 'clipboard' : a:5,
+          \ })
+    return
+  endif
+
   if !executable('codesnap')
     echoerr '[Snap] not executable CodeSnap'
   endif
