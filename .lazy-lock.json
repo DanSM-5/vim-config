@@ -77,6 +77,5 @@
   "vim-smoothie": { "branch": "master", "commit": "df1e324e9f3395c630c1c523d0555a01d2eb1b7e" },
   "vim-suda": { "branch": "master", "commit": "c492741b4679b3cdd4d9e34138209784e061d916" },
   "vim-system-copy": { "branch": "master", "commit": "32e40cc45402ac1f265b26654bd7c67ef2f4d379" },
-  "vim-visual-multi": { "branch": "master", "commit": "a6975e7c1ee157615bbc80fc25e4392f71c344d4" },
   "wordiff.nvim": { "branch": "main", "commit": "0a697fdddf792a4c42b6fe6badf979ee4c06aef8" }
 }
