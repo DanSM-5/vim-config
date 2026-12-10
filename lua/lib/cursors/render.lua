@@ -2,7 +2,7 @@
 --
 -- The builtin paints each cursor cell with an `MCursor` highlight, but the
 -- search highlight is drawn above it, so cursors on a match are invisible.
--- Since `<C-n>` places every cursor on a match, this draws the cursor cell
+-- Since `<M-n>` places every cursor on a match, this draws the cursor cell
 -- again as an overlay (drawn above the search highlight) while 'hlsearch'
 -- is showing. Cursors past the end of line are already overlays (builtin).
 

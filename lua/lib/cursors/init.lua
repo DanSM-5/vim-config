@@ -5,10 +5,10 @@
 -- match ends without touching cursors, and `Q` toggles a cursor anywhere.
 --
 -- Keymaps:
---   <C-n>        Start: search the word under the cursor (Visual: the selected
+--   <M-n>        Start: search the word under the cursor (Visual: the selected
 --                text) and go to its end. Again: leave a cursor and go to the
 --                next match without a cursor (wraps around the buffer)
---   <M-n>        Like <C-n>, towards the previous match
+--   <M-N>        Like <M-n>, towards the previous match
 --   <M-x>        Skip: remove the cursor here (if any), go to the next match
 --   <M-X>        Skip towards the previous match
 --   <C-Down>     Leave a cursor and move [count] lines down. Moving onto a
@@ -108,7 +108,7 @@ function M.skip(forward)
   core.remove(pos)
   local pattern = core.current_pattern()
   if not pattern then
-    -- Not in a <C-n> flow: behave like `n`/`N` on the last search pattern.
+    -- Not in a <M-n> flow: behave like `n`/`N` on the last search pattern.
     local ok, err = pcall(vim.cmd.normal, { forward and 'n' or 'N', bang = true })
     if not ok then
       core.notify(tostring(err):gsub('^.-:(E%d+)', '%1'), vim.log.levels.WARN)
@@ -174,11 +174,11 @@ end
 
 local function set_keymaps()
   local map = vim.keymap.set
-  map('n', '<C-n>', function()
+  map('n', '<M-n>', function()
     M.add_next(true)
   end, { desc = '[Cursors] Add cursor and go to next match' })
-  map('x', '<C-n>', M.start_visual, { desc = '[Cursors] Start from selection' })
-  map('n', '<M-n>', function()
+  map('x', '<M-n>', M.start_visual, { desc = '[Cursors] Start from selection' })
+  map('n', '<M-N>', function()
     M.add_next(false)
   end, { desc = '[Cursors] Add cursor and go to previous match' })
   map('n', '<M-x>', function()

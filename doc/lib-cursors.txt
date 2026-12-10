@@ -23,7 +23,7 @@ Primary cursor ~
 	each of them. See |mcursor| for what is replayed and how.
 
 Matches ~
-	`<C-n>` makes the word under the cursor the last search pattern
+	`<M-n>` makes the word under the cursor the last search pattern
 	(|last-pattern|) with the offset `e` (|search-offset|): every match is
 	addressed by its LAST character, which is where cursors are placed.
 	Because it is a regular search, |n| and |N| move between match ends
@@ -45,8 +45,8 @@ Rename a variable in three places: >
 	local count = 0           " cursor on "count"
 	count = count + 1
 <
-	<C-n>		start: "count" is the pattern, cursor at its end
-	<C-n> <C-n>	leave a cursor, jump to the next match (twice)
+	<M-n>		start: "count" is the pattern, cursor at its end
+	<M-n> <M-n>	leave a cursor, jump to the next match (twice)
 	ciwtotal<Esc>	change the word at every cursor
 	<Esc>		clear the cursors
 
@@ -60,8 +60,8 @@ Edit a column of lines: >
 KEYMAPS                                                  *lib-cursors-keymaps*
 
 Normal mode ~
-                                                           *lib-cursors-<C-n>*
-<C-n>			Start: search the word under the cursor as a whole
+                                                           *lib-cursors-<M-n>*
+<M-n>			Start: search the word under the cursor as a whole
 			word (like |star|) and move to its end. No cursor is
 			placed yet.
 			Again (on a match of that pattern): leave a cursor
@@ -70,11 +70,11 @@ Normal mode ~
 			has a cursor, shows "all N matches have a cursor".
 			Not on a word: shows "no word under the cursor" and
 			does nothing.
-                                                           *lib-cursors-<M-n>*
-<M-n>			Like <C-n>, towards the previous match.
+                                                           *lib-cursors-<M-N>*
+<M-N>			Like <M-n>, towards the previous match.
                                        *lib-cursors-<M-x>* *lib-cursors-<M-X>*
 <M-x>			Skip: remove the cursor here (if any) and move to the
-			next match. Outside a <C-n> flow it removes the cursor
+			next match. Outside a <M-n> flow it removes the cursor
 			and does |n| on the last search pattern ('wrapscan').
 <M-X>			Skip towards the previous match.
                                    *lib-cursors-<C-Down>* *lib-cursors-<C-Up>*
@@ -94,10 +94,10 @@ Normal mode ~
 			<Esc>.
 
 Visual mode ~
-                                                         *lib-cursors-v_<C-n>*
-{Visual}<C-n>		Start from the selected text instead of the word: it
+                                                         *lib-cursors-v_<M-n>*
+{Visual}<M-n>		Start from the selected text instead of the word: it
 			is matched literally (no regex, no word boundaries),
-			e.g. `a.b` or `foo(`. Then continue with <C-n>/<M-n>.
+			e.g. `a.b` or `foo(`. Then continue with <M-n>/<M-N>.
                                                            *lib-cursors-v_\\A*
 {Visual}\\A		Place a cursor on every match of the selected text.
 
@@ -170,7 +170,7 @@ default cursor background barely differs from the editor background; see
 
                                                   *lib-cursors-search-overlay*
 The builtin cursor highlight is drawn below the 'hlsearch' highlight, so a
-cursor on a search match would be invisible. Since <C-n> places every
+cursor on a search match would be invisible. Since <M-n> places every
 cursor on a match, lib.cursors draws those cells again on top while
 'hlsearch' is showing (`lua/lib/cursors/render.lua`). After |:nohlsearch|
 the builtin highlight is used as is.
@@ -179,10 +179,10 @@ the builtin highlight is used as is.
 EXAMPLES                                                *lib-cursors-examples*
 
 Change some matches, skip others: >
-	<C-n>		start on the word
-	<C-n>		cursor here, go to the 2nd match
+	<M-n>		start on the word
+	<M-n>		cursor here, go to the 2nd match
 	<M-x>		do not want the 2nd: go to the 3rd
-	<C-n>		cursor at the 3rd, go to the 4th
+	<M-n>		cursor at the 3rd, go to the 4th
 	ciwnew<Esc>	1st, 3rd and 4th are changed
 <
 Add a first argument to every call of a function: >
@@ -190,7 +190,7 @@ Add a first argument to every call of a function: >
 	\\A		cursor on every "call(" in the buffer
 	aarg, <Esc>	each becomes "call(arg, x)"
 <
-	Or one by one: "vf(" then <C-n> to start, and <C-n> to add each.
+	Or one by one: "vf(" then <M-n> to start, and <M-n> to add each.
 Number some lines: >
 	<C-Down> <C-Down> <C-Down>	four cursors in a column
 	g<C-A>				insert 1, 2, 3, 4
@@ -233,7 +233,7 @@ cursors.setup()                                          *lib-cursors.setup()*
 	`lua/shared/nvim_load.lua` on startup.
 
 cursors.add_next({forward})                           *lib-cursors.add_next()*
-	<C-n> ({forward} true) and <M-n> ({forward} false).
+	<M-n> ({forward} true) and <M-N> ({forward} false).
 
 cursors.skip({forward})                                   *lib-cursors.skip()*
 	<M-x> ({forward} true) and <M-X> ({forward} false).
@@ -245,7 +245,7 @@ cursors.add_all({visual})                              *lib-cursors.add_all()*
 	\\A on the word ({visual} false) or the selection ({visual} true).
 
 cursors.start_visual()                            *lib-cursors.start_visual()*
-	{Visual}<C-n>.
+	{Visual}<M-n>.
 
 cursors.active()                                        *lib-cursors.active()*
 	Whether the current buffer has cursors.
@@ -268,7 +268,10 @@ NOTES                                                      *lib-cursors-notes*
 
 - The search runs as a real "/" command (the only way to keep the `e`
   offset), so the pattern appears in the search history.
-- In tmux, <M-n>/<M-x> need a short 'escape-time' (e.g. `set -s
+- The keys use Alt so that Shift works in every terminal: <M-N> is
+  Alt+Shift+n, while Ctrl+Shift+n arrives as <C-n> unless the terminal
+  speaks the kitty keyboard protocol. <C-n> is left free.
+- In tmux, the Alt keys need a short 'escape-time' (e.g. `set -s
   escape-time 10`) to arrive as Alt keys.
 - Multi-line Visual selections are not supported as a pattern. Use |zq|
   with a search ("zqn") or |v_zq| for those.

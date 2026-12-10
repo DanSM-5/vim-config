@@ -236,7 +236,7 @@ function M.set_search(pattern)
   vim.b.lib_cursors_pattern = pattern
 end
 
----Pattern of the running `<C-n>` flow, if it is still the last search pattern.
+---Pattern of the running `<M-n>` flow, if it is still the last search pattern.
 ---@return string?
 function M.current_pattern()
   local pattern = vim.b.lib_cursors_pattern
