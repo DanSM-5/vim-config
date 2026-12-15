@@ -49,7 +49,9 @@ local set_autocmds = function()
             --   bufnr
             -- )
 
-            client:notify('mpls/editorDidChangeFocus', { uri = vim.uri_from_bufnr(bufnr) })
+            client:notify('mpls/editorDidChangeFocus', {
+              uri = vim.uri.from_buf(bufnr)
+            })
           end
         end
 

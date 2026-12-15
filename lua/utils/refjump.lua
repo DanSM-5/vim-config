@@ -166,7 +166,7 @@ end
 ---@param encoding string
 local function jump_to(next_reference, encoding)
   local bufnr = vim.api.nvim_get_current_buf()
-  local uri = vim.uri_from_bufnr(bufnr)
+  local uri = vim.uri.from_buf(bufnr)
   local next_location = { uri = uri, range = next_reference.range }
   -- NOTE: encoding is hard-coded here. It's apparently usually utf-16. But
   -- perhaps it should be calculated dynamically?
