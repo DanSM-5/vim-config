@@ -37,7 +37,7 @@ local function file_resolver(input, context, _, callback)
     path = decoded
   else
     local windows_absolute = path:match('^%a:[/\\]') or path:match('^[/\\][/\\]')
-    path = vim.uri_decode(path)
+    path = vim.uri.decode(path)
     if not windows_absolute then
       if is_windows then
         path = path:gsub('\\ ', ' '):gsub('\\([()<>])', '%1')

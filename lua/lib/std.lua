@@ -541,7 +541,7 @@ local hex_to_char = function(x)
 end
 
 ---Decode function for URIs
----@see vim.uri_decode
+---@see vim.uri.decode
 ---@param url string Decoded string
 ---@return string|nil decoded uri
 local decodeURI = function(url)
