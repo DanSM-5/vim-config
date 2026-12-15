@@ -561,10 +561,12 @@ local function set_repeat_direction_maps()
     desc_forward = '[Tab] Move to next tab',
     desc_backward = '[Tab] Move to previous tab',
     on_forward = function()
-      vim.cmd(vim.v.count1 .. 'tabnext')
+      local count = vim.v.count
+      vim.cmd((count == 0 and "" or count) .. 'tabnext')
     end,
     on_backward = function()
-      vim.cmd(vim.v.count1 .. 'tabprevious')
+      local count = vim.v.count
+      vim.cmd((count == 0 and "" or count) .. 'tabprevious')
     end,
   })
 
