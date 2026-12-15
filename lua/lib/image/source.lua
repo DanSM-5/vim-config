@@ -29,7 +29,7 @@ end
 local function file_resolver(input, context, _, callback)
   local path = input
   if input:match('^file:') then
-    local ok, decoded = pcall(vim.uri_to_fname, input)
+    local ok, decoded = pcall(vim.uri.to_fname, input)
     if not ok then
       notify_callback(callback, nil, tostring(decoded))
       return nil

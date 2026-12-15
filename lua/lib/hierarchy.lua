@@ -458,7 +458,7 @@ function Hierarchy.goto_function_definition()
   local node = item.node
 
   if node and node.uri and node.selectionRange then
-    local filename = vim.uri_to_fname(node.uri)
+    local filename = vim.uri.to_fname(node.uri)
 
     local jump_cmd = 'edit +' .. (node.selectionRange.start.line + 1) .. ' ' .. vim.fn.fnameescape(filename)
 
