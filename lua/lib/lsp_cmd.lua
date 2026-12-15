@@ -126,6 +126,7 @@ local function get_attached_buf_list(client)
       return client.attached_buffers[buf] and vim.api.nvim_buf_is_valid(buf)
     end)
     :map(function(buf)
+      ---@cast buf integer
       -- Use `vim.fn.bufname(buf)` instead of `vim.api.nvim_buf_get_name(buf)`
       -- to get path relative to CWD
       local bufname = vim.fn.bufname(buf)
@@ -148,6 +149,7 @@ local function get_detached_buf_list(client)
       return not client.attached_buffers[buf] and vim.bo[buf].buflisted and vim.api.nvim_buf_is_valid(buf)
     end)
     :map(function(buf)
+      ---@cast buf integer
       -- Use `vim.fn.bufname(buf)` instead of `vim.api.nvim_buf_get_name(buf)`
       -- to get path relative to CWD
       local bufname = vim.fn.bufname(buf)
