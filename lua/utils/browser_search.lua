@@ -42,7 +42,7 @@ local function search_browser(query, engine)
 
   if not looks_like_url(query) then
     local format = get_url(engine)
-    q = format:format(vim.uri_encode(q))
+    q = format:format(vim.uri.encode(q))
   end
 
   vim.ui.open(q)

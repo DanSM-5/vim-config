@@ -512,7 +512,7 @@ local encode_char_uri = function(c)
 end
 
 ---Encode function for URIs
---- @see vim.uri_encode
+--- @see vim.uri.encode
 ---@param url string String to encode
 ---@param opts? { encode_spaces: boolean } Options for encoding
 local function encodeURI(url, opts)
