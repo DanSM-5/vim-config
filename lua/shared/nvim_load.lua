@@ -1,3 +1,5 @@
+-- Must load first: gates treesitter/LSP startup behind `User DeferredReady`
+require('shared.deferred')
 require('shared.treesitter').load()
 require('shared.autocmd')
 require('shared.commands')
