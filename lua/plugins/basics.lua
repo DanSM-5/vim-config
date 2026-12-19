@@ -73,23 +73,9 @@ return {
   {
     -- Auto closing html/jsx tags
     'windwp/nvim-ts-autotag',
-    ft = {
-      'astro',
-      'glimmer',
-      'handlebars',
-      'html',
-      'javascript',
-      'jsx',
-      'markdown',
-      'php',
-      'rescript',
-      'svelte',
-      'tsx',
-      'twig',
-      'typescript',
-      'vue',
-      'xml',
-    },
+    -- Requires nvim-treesitter on load and attaches on FileType (replayed on
+    -- DeferredReady). It only acts on the filetypes it supports.
+    event = 'User DeferredReady',
     config = function ()
       require('nvim-ts-autotag').setup({
         opts = {

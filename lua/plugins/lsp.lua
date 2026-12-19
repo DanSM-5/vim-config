@@ -70,7 +70,7 @@ local cmp_deps = use_blink and {} or {
 return {
   {
     'williamboman/mason.nvim',
-    event = 'VeryLazy',
+    event = 'User DeferredReady',
     -- commit = 'fc98833',
     config = function ()
       require('lsp-servers.nvim_mason').setup()
@@ -150,6 +150,8 @@ return {
   {
     'neovim/nvim-lspconfig',
     dependencies = {
+      -- Ensure mason (PATH to mason/bin) is set up before servers are enabled
+      'williamboman/mason.nvim',
       -- Hook to mason
       {
         'williamboman/mason-lspconfig.nvim',
@@ -163,9 +165,8 @@ return {
       -- 'netmute/ctags-lsp.nvim',
     },
 
-    -- event = 'VimEnter',
-    event = 'VeryLazy',
-    -- event = { "BufRead", "BufNewFile" },
+    -- `vim.lsp.enable()` attaches already loaded buffers by itself
+    event = 'User DeferredReady',
     config = function()
       coroutine.resume(coroutine.create(function ()
         vim.schedule(function()

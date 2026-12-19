@@ -6,7 +6,9 @@ return {
   {
     'nvim-treesitter/nvim-treesitter',
     branch = 'main',
-    -- event = 'VeryLazy',
+    -- Loaded as a dependency of the deferred specs below or by its commands
+    lazy = true,
+    cmd = { 'TSInstall', 'TSInstallFromGrammar', 'TSUpdate', 'TSUninstall', 'TSLog' },
     build = ':TSUpdate',
     opts = {},
     -- config = function()
@@ -16,7 +18,7 @@ return {
   {
     'nvim-treesitter/nvim-treesitter-textobjects',
     branch = 'main',
-    event = 'VeryLazy',
+    event = 'User DeferredReady',
     dependencies = {
       'nvim-treesitter/nvim-treesitter',
     },
@@ -26,7 +28,7 @@ return {
   },
   {
     'nvim-treesitter/nvim-treesitter-context',
-    event = 'VeryLazy',
+    event = 'User DeferredReady',
     dependencies = {
       'nvim-treesitter/nvim-treesitter',
     },
@@ -39,7 +41,7 @@ return {
   },
   {
     'MeanderingProgrammer/treesitter-modules.nvim',
-    -- event = 'VeryLazy',
+    event = 'User DeferredReady',
     dependencies = {
       'nvim-treesitter/nvim-treesitter',
     },
@@ -48,8 +50,7 @@ return {
     end
   },
   {
-    -- event = 'VeryLazy',
-    event = { 'BufReadPre', 'LspAttach' },
+    event = 'User DeferredReady',
     'CKolkey/ts-node-action',
     dependencies = {
       'nvim-treesitter/nvim-treesitter',

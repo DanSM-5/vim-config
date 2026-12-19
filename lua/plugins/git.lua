@@ -76,6 +76,8 @@ return {
   {
     'DanSM-5/diffs.nvim',
     -- ft = { 'git', 'gvgit', 'diff' },
+    -- Uses treesitter. FileType is replayed for open buffers on DeferredReady.
+    event = 'User DeferredReady',
     init = function (self)
       vim.g.diffs = {
         fugitive = true,
@@ -91,6 +93,12 @@ return {
           require('diffs').attach(event.buf)
         end,
       })
+
+      -- Loaded after VimEnter, so its VimEnter hook for `nvim -d` never ran.
+      -- Its `OptionSet diff` handler does the same attach.
+      if vim.wo.diff then
+        vim.api.nvim_exec_autocmds('OptionSet', { pattern = 'diff', modeline = false })
+      end
     end
   },
 }

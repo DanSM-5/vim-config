@@ -8,19 +8,32 @@ return {
   },
   {
     'OXY2DEV/helpview.nvim',
-    lazy = false, -- Recommended
-
-    -- In case you still want to lazy load
-    -- ft = "help",
-
+    event = 'User DeferredReady',
     dependencies = {
       'nvim-treesitter/nvim-treesitter',
     },
+    config = function ()
+      -- Loaded after VimEnter: do what its VimEnter (highlight groups) and
+      -- BufEnter (attach) autocmds would have done for what is already open.
+      require('helpview.highlights').setup()
+      vim.g.__helpview_hl_group_map = vim.api.nvim_get_hl(0, {})
+
+      local helpview = require('helpview')
+      for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+        if
+          vim.api.nvim_buf_is_loaded(buf)
+          and vim.bo[buf].filetype == 'help'
+          and helpview.can_attach(buf)
+        then
+          helpview.actions.attach(buf)
+        end
+      end
+    end,
   },
   {
     'OXY2DEV/markview.nvim',
-    lazy = false,      -- Recommended
-    -- ft = "markdown" -- If you decide to lazy-load anyway
+    -- Re-attaches loaded buffers in config.nvim_markview
+    event = 'User DeferredReady',
     dependencies = {
       'nvim-treesitter/nvim-treesitter',
       'nvim-tree/nvim-web-devicons',
