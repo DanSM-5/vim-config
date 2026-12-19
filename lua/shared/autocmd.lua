@@ -35,15 +35,14 @@ vim.api.nvim_create_autocmd('RecordingLeave', {
 })
 
 -- Create repeatable mappings using nvim-treesitter-textobjects
-vim.api.nvim_create_autocmd('VimEnter', {
-  desc = 'Create repeatable bindings',
-  pattern = { '*' },
-  callback = function ()
-    --- Not loaded until VimEnter to ensure the
-    --- appropriate repeat direction module is loaded
-    require('shared.maps').set_repeatable_maps()
-  end
-})
+-- Deferred with treesitter: `utils.repeat_motion` requires
+-- `nvim-treesitter-textobjects.repeatable_move`, which makes lazy.nvim load
+-- textobjects + nvim-treesitter. Using the local copy instead would split
+-- the repeat state: treesitter `]m`/`[m` moves record theirs in the
+-- textobjects module, so `;`/`,` would no longer repeat them.
+require('shared.deferred').on_ready(function ()
+  require('shared.maps').set_repeatable_maps()
+end)
 
 -- Show yanked text
 vim.api.nvim_create_autocmd('TextYankPost', {
