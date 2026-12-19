@@ -36,12 +36,11 @@ return {
         end
 
         vim.api.nvim_buf_call(evt.buf, function()
-          -- Disable treesitter
-          if vim.fn.exists(':TSBufDisable') then
-            vim.schedule(function()
-              pcall(vim.cmd, 'TSBufDisable highlight ' .. evt.buf)
-            end)
-          end
+          -- Disable treesitter (`:TSBufDisable` does not exist on the
+          -- nvim-treesitter `main` branch)
+          vim.schedule(function()
+            pcall(vim.treesitter.stop, evt.buf)
+          end)
           -- vim.cmd('syntax off')
           local ft = vim.filetype.match({ buf = evt.buf }) or ''
 
