@@ -213,9 +213,16 @@ vim.lsp.start = (function()
     'qf',
   }
 
-  return function(...)
+  -- Milliseconds to wait for a server to honor "shutdown" when nvim exits
+  -- before force-stopping it. The nvim default (`false`) never force-stops
+  -- initialized servers, so a server that ignores "shutdown" outlives nvim.
+  local default_exit_timeout = 500
+
+  ---@param config vim.lsp.ClientConfig
+  ---@param opts? vim.lsp.start.Opts
+  return function(config, opts, ...)
     ---@type vim.lsp.start.Opts
-    local opt = select(2, ...) or {}
+    local opt = opts or {}
     local bufnr = opt.bufnr
 
     if bufnr then
@@ -230,8 +237,14 @@ vim.lsp.start = (function()
       end
     end
 
+    -- Applies to every start path (vim.lsp.enable, vim.g.LspStartClient,
+    -- mpls, ...). `vim.lsp.config('*')` would miss direct vim.lsp.start calls.
+    if type(config) == 'table' and config.exit_timeout == nil then
+      config = vim.tbl_extend('force', config, { exit_timeout = default_exit_timeout })
+    end
+
     -- Start the client
-    return og_lsp_start(...)
+    return og_lsp_start(config, opts, ...)
   end
 end)()
 
