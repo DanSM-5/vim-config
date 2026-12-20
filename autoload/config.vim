@@ -419,7 +419,7 @@ func! s:Set_user_keybindings () abort
   " Delete word before.
   inoremap <C-W> <C-G>u<C-W>
 
-  if g:is_windows && !has('nvim')
+  if (g:is_windows && !has('nvim'))) || has('nvim')
     " Delete word backward
     inoremap <c-bs> <c-w>
   endif
