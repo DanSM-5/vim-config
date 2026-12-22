@@ -1,4 +1,4 @@
 
 " Allow folds
-set foldmethod=syntax
+setlocal foldmethod=syntax
 
