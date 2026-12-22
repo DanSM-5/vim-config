@@ -1,5 +1,19 @@
 local BIG_FILE_SIZE = 1.5 * 1024 * 1024 -- 1.5MB
+-- Minified/single line files are slow well below BIG_FILE_SIZE
+local LONG_LINES_MIN_SIZE = 100 * 1024 -- 100KB, ignore small files
+local LONG_LINES_AVERAGE = 1000 -- average bytes per line
 local FILETYPE = 'bigfile'
+
+---@param path string
+---@param buf number
+---@return boolean
+local function is_big_file(path, buf)
+  local size = vim.fn.getfsize(path)
+  if size > BIG_FILE_SIZE then
+    return true
+  end
+  return size > LONG_LINES_MIN_SIZE and size / vim.api.nvim_buf_line_count(buf) > LONG_LINES_AVERAGE
+end
 
 return {
   load = function()
@@ -12,9 +26,9 @@ return {
             return vim.bo[buf]
                 and vim.bo[buf].filetype ~= FILETYPE
                 and path
-                and vim.fn.getfsize(path) > BIG_FILE_SIZE
+                and is_big_file(path, buf)
                 and FILETYPE
-              or nil -- bigger than 500KB
+              or nil
           end,
         },
       },
