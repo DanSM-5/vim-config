@@ -957,7 +957,7 @@ func! s:SetFZF () abort
 
   " Allow to paste from registers in fzf buffer in normal mode
   autocmd! FileType fzf nnoremap <buffer> <expr> <leader>" fzfcmd#pastereg('p')
-  autocmd! FileType fzf nnoremap <buffer> <expr> <leader>v fzfcmd#paste('p')
+  autocmd FileType fzf nnoremap <buffer> <expr> <leader>v fzfcmd#paste('p')
 endf
 
 func! s:SetVimSystemCopyMaps () abort
